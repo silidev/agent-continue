@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Back at PC — Antigravity To-Do</title>
+<style>
+  :root {
+    --bg: #0f1117; --card: #171a23; --border: #272c3a; --text: #e6e9f0;
+    --muted: #949bb0; --accent: #5b8cff; --ok: #2ea043; --warn: #d29922;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; font: 14px/1.5 system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+  h1 { margin: 0; font-size: 20px; display: flex; align-items: center; gap: 10px; }
+  .badge { background: #23293a; color: var(--accent); border-radius: 999px; padding: 2px 10px; font-size: 13px; font-weight: 600; }
+  .toolbar { display: flex; gap: 8px; }
+  button { cursor: pointer; border: 1px solid var(--border); background: #202534; color: var(--text); padding: 7px 12px; border-radius: 8px; font: inherit; font-weight: 500; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { filter: brightness(1.1); }
+  button.ok { border-color: #2ea04366; color: #7ee787; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .list { display: flex; flex-direction: column; gap: 14px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+  .title { font-size: 16px; font-weight: 600; margin: 0; }
+  .meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  pre { margin: 0; padding: 12px; background: #0b0d12; border: 1px solid var(--border); border-radius: 8px; white-space: pre-wrap; word-break: break-word; font: 13px/1.45 ui-monospace, Consolas, monospace; color: #d6deeb; max-height: 360px; overflow-y: auto; }
+  .empty { text-align: center; padding: 48px 16px; color: var(--muted); background: var(--card); border: 1px dashed var(--border); border-radius: 12px; }
+  #toast { position: fixed; right: 20px; bottom: 20px; background: #23293a; border: 1px solid var(--accent); padding: 10px 14px; border-radius: 8px; display: none; box-shadow: 0 8px 24px #0008; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Back at PC — Antigravity To-Do <span id="open-count" class="badge">0</span></h1>
+    <div class="toolbar">
+      <button id="btn-refresh" title="Reload open tasks">Refresh</button>
+      <button id="btn-launch-all" class="primary" title="Start every open task in parallel Antigravity conversations">Launch all in parallel</button>
+    </div>
+  </header>
+  <div id="task-list" class="list"></div>
+</div>
+<div id="toast"></div>
+<script>
+const listEl = document.getElementById('task-list');
+const countEl = document.getElementById('open-count');
+const btnLaunchAll = document.getElementById('btn-launch-all');
+const btnRefresh = document.getElementById('btn-refresh');
+const toastEl = document.getElementById('toast');
+let toastTimer = null;
+
+function notify(msg) {
+  toastEl.textContent = msg;
+  toastEl.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toastEl.style.display = 'none'; }, 2800);
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+
+async function api(path, body) {
+  const opt = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {};
+  const res = await fetch(path, opt);
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+async function loadTasks() {
+  const tasks = await api('/api/tasks');
+  countEl.textContent = tasks.length;
+  btnLaunchAll.disabled = tasks.length === 0;
+  if (!tasks.length) {
+    listEl.innerHTML = '<div class="empty">All caught up — no open <code>back-at-pc</code> tasks.</div>';
+    return;
+  }
+  listEl.innerHTML = tasks.map(t => {
+    const payload = t.Prompt || t.Command || t.Title;
+    const key = t.DedupeKey ? ` · key: ${esc(t.DedupeKey)}` : '';
+    return `<div class="card" data-id="${esc(t.Id)}">
+      <div class="card-top">
+        <div>
+          <h2 class="title">${esc(t.Title)}</h2>
+          <div class="meta">${Math.round(t.AgeMinutes || 0)}m ago${key}</div>
+        </div>
+        <div class="actions">
+          <button class="btn-copy" title="Copy prompt or command to clipboard">Copy</button>
+          <button class="btn-launch primary" title="Start this task in a new Antigravity conversation">Start in AGY</button>
+          <button class="btn-done ok" title="Mark task as done">Done</button>
+        </div>
+      </div>
+      <pre>${esc(payload)}</pre>
+    </div>`;
+  }).join('');
+  for (const card of listEl.querySelectorAll('.card')) {
+    const id = card.dataset.id;
+    const payload = card.querySelector('pre').textContent;
+    const copyBtn = card.querySelector('.btn-copy');
+    copyBtn.onclick = async () => {
+      await navigator.clipboard.writeText(payload);
+      copyBtn.textContent = 'Copied \u2713';
+      setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1500);
+    };
+    card.querySelector('.btn-launch').onclick = async () => {
+      await api('/api/launch', { id });
+      notify('Started in Antigravity');
+      await loadTasks();
+    };
+    card.querySelector('.btn-done').onclick = async () => {
+      await api('/api/done', { id });
+      notify('Marked done');
+      await loadTasks();
+    };
+  }
+}
+
+btnRefresh.onclick = () => loadTasks().catch(e => notify(e.message));
+btnLaunchAll.onclick = async () => {
+  const res = await api('/api/launch-all', {});
+  notify(`Started ${res.launched} conversation(s) in parallel`);
+  await loadTasks();
+};
+loadTasks().catch(e => notify(e.message));
+</script>
+</body>
+</html>

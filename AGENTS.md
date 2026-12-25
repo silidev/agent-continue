@@ -8,7 +8,10 @@ Project code: `ACT`
 - `scripts/c.ps1`: Interactive runner for trigger `c` (`c`, `c ?`, `c all`, `c clear`). Prompts before execution, warns when `AgeMinutes > 15`, supports multi-select via `Resolve-AgyTaskSelection`, marks executed items done before running via `Invoke-AgyTaskCommand`.
 - `scripts/agent-task.ps1`: CLI wrapper (`add`, `list`, `done`, `clear`) around `JsonTaskQueue.psm1`.
 - `scripts/JsonTaskQueue.psm1`: Single source of truth for the per-task JSON queue (`%LOCALAPPDATA%\agy-tasks\open\` and `done\`), plus `Resolve-AgyCommandShell` and `Invoke-AgyTaskCommand` (auto-routing top-level PowerShell syntax to `pwsh` and standard/wrapped commands to `cmd.exe /d /c`). Exported functions must remain backward-compatible for downstream consumers (e.g. `agyIdleTasks`, build helper scripts).
-- `tests/Run-Tests.ps1`: Unit tests for `JsonTaskQueue.psm1` and `Resolve-AgyTaskSelection`.
+- `scripts/BackAtPcCore.psm1`: Win32 `GetLastInputInfo` idle sensor, `back-at-pc-state.json` persistence, and pure `Test-ShouldShowBackAtPc` decision logic (handles `Tick`, `Unlock`, and `Manual` events with 5-min idle arming and 30-min cooldown).
+- `scripts/Start-BackAtPcUi.ps1` + `scripts/BackAtPcUi.html`: Single-instance local `HttpListener` dashboard on `127.0.0.1:47821` for `back-at-pc` tasks (copy, single launch, parallel `Launch all` via `agy --print`, and `Done`), auto-exits after 30 min idle.
+- `scripts/Invoke-BackAtPcCheck.ps1` + `scripts/Install-BackAtPcTask.ps1`: Watcher script and Windows Scheduled Task installer (`\AgyBackAtPc` 1-min tick + `\AgyBackAtPc-Unlock` session unlock trigger via `%LOCALAPPDATA%\agy-tasks\Run-BackAtPc-Hidden.vbs`).
+- `tests/Run-Tests.ps1`: Unit tests for `JsonTaskQueue.psm1`, `Resolve-AgyTaskSelection`, and `BackAtPcCore.psm1` (`tests/BackAtPc.Tests.ps1`).
 
 ## Constraints & Quirks
 
