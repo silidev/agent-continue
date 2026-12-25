@@ -127,6 +127,18 @@ function Test-JsonTaskQueue {
         $dualAfter = @(Get-AgyOpenTasks -QueueDir $qDir -Trigger 'idle' | Where-Object { $_.Id -eq $projDual.Id })
         Assert-Equals -TestName 'Test-JsonQueue_ProjectCleanup_DualKeptIdle' -Expected 1 -Actual $dualAfter.Count
 
+        # Cwd leaf fallback without -ProjectDir, command-path match with empty Cwd, and no false positive on adb-todo
+        $dikBuild = Add-AgyTask -QueueDir $qDir -Title 'DIK build debug APK' -Triggers @('c') -Command 'pwsh -NoProfile -File scripts\build-on-d.ps1 -Action build' -Cwd 'C:\Proj\DictateKeyboard' -DedupeKey 'dik-build-debug'
+        $dikByCmd = Add-AgyTask -QueueDir $qDir -Title 'DIK build via full path' -Triggers @('c') -Command 'pwsh -NoProfile -File "C:\Proj\DictateKeyboard\scripts\build-on-d.ps1" -Action build'
+        $adbTodo = Add-AgyTask -QueueDir $qDir -Title 'ADB To Do: WST & DIK installieren' -Triggers @('c') -Command "adb install -r 'D:\build\DictateKeyboard\app-debug.apk'" -DedupeKey 'adb-todo'
+        $cleanedNoDir = @(Clear-AgyProjectBuildTasks -QueueDir $qDir -ProjectName 'DictateKeyboard' -Trigger 'c')
+        Assert-Equals -TestName 'Test-JsonQueue_ProjectCleanup_CwdLeafCount' -Expected 1 -Actual $cleanedNoDir.Count
+        Assert-Equals -TestName 'Test-JsonQueue_ProjectCleanup_CwdLeafRemoved' -Expected $false -Actual (Test-Path -LiteralPath $dikBuild.Path)
+        $cleanedWithDir = @(Clear-AgyProjectBuildTasks -QueueDir $qDir -ProjectName 'DictateKeyboard' -ProjectDir 'C:\Proj\DictateKeyboard' -Trigger 'c')
+        Assert-Equals -TestName 'Test-JsonQueue_ProjectCleanup_CmdPathCount' -Expected 1 -Actual $cleanedWithDir.Count
+        Assert-Equals -TestName 'Test-JsonQueue_ProjectCleanup_CmdPathRemoved' -Expected $false -Actual (Test-Path -LiteralPath $dikByCmd.Path)
+        Assert-Equals -TestName 'Test-JsonQueue_ProjectCleanup_AdbTodoKept' -Expected $true -Actual (Test-Path -LiteralPath $adbTodo.Path)
+
         # Expired done cleanup (>7 days)
         $doneDir = Join-Path $qDir 'done'
         $oldFile = Join-Path $doneDir 'old-task.json'

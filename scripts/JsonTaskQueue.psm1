@@ -256,16 +256,19 @@ function Clear-AgyProjectBuildTasks {
         if ($trig -and -not ($t.Triggers -contains $trig)) { continue }
 
         $matched = $false
+        $exCwd = $t.Cwd.Trim().TrimEnd('\', '/')
         if ($normDir) {
-            $exCwd = $t.Cwd.Trim().TrimEnd('\', '/')
             if ($exCwd -and $exCwd.Equals($normDir, [System.StringComparison]::OrdinalIgnoreCase)) {
+                $matched = $true
+            } elseif ([string]::IsNullOrWhiteSpace($exCwd) -and $t.Command -match ('(?i)' + [regex]::Escape($normDir) + '(?:[\\/\"''\s]|$)')) {
                 $matched = $true
             }
         }
         if (-not $matched -and $normProj) {
             if ($t.Title.Equals($normProj, [System.StringComparison]::OrdinalIgnoreCase) -or
                 $t.Title.StartsWith("$normProj ", [System.StringComparison]::OrdinalIgnoreCase) -or
-                ($t.DedupeKey -and $t.DedupeKey.StartsWith("$normProj-", [System.StringComparison]::OrdinalIgnoreCase))) {
+                ($t.DedupeKey -and $t.DedupeKey.StartsWith("$normProj-", [System.StringComparison]::OrdinalIgnoreCase)) -or
+                ($exCwd -and (Split-Path -Leaf $exCwd).Equals($normProj, [System.StringComparison]::OrdinalIgnoreCase))) {
                 $matched = $true
             }
         }
