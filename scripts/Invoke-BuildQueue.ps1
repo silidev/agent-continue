@@ -43,11 +43,18 @@ try {
 
         $null = Complete-AgyTask -QueueDir $QueueDir -IdOrKey $next.Id -CompletedBy 'build-queue' -Outcome 'Started by build queue'
         Write-BuildQueueLog "Starting [$($next.Id)] $($next.Title)"
+        $pushed = $false
         try {
-            Invoke-AgyTaskCommand -Command $next.Command -Cwd $next.Cwd
+            if (-not [string]::IsNullOrWhiteSpace($next.Cwd) -and (Test-Path -LiteralPath $next.Cwd)) {
+                Push-Location -LiteralPath $next.Cwd
+                $pushed = $true
+            }
+            Invoke-AgyTaskCommand -Command $next.Command
             Write-BuildQueueLog "Finished [$($next.Id)] exit=$LASTEXITCODE"
         } catch {
             Write-BuildQueueLog "Failed [$($next.Id)] error=$($_.Exception.Message)"
+        } finally {
+            if ($pushed) { Pop-Location }
         }
         Start-Sleep -Seconds 2
     }
