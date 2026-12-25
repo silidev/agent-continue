@@ -6,6 +6,8 @@ When working with AI coding agents (Antigravity, Claude Code, Codex, and similar
 
 `agent-continue` solves that with a single-letter terminal command: **`c`**. Whenever an agent queues a local command, you simply type `c` in your own shell, review the exact command, press Enter, and it runs immediately with zero agent overhead.
 
+![agent-continue c runner in PowerShell 7](docs/c-preview.png)
+
 ## What You Get
 
 - **One-letter execution (`c`):** Inspect and run the latest pending command queued by an agent.
