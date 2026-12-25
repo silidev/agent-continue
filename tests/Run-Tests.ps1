@@ -160,8 +160,29 @@ function Test-ResolveAgyTaskSelection {
     Assert-Equals -TestName 'Test-Select_Empty' -Expected 0 -Actual (@(Resolve-AgyTaskSelection -InputText '' -MaxIndex 4)).Count
 }
 
+function Test-ResolveAgyCommandShell {
+    Assert-Equals -TestName 'Test-Shell_TopLevelPwshChain' -Expected 'pwsh' -Actual (Resolve-AgyCommandShell -Command 'pwsh -NoProfile -File "C:\a\build.ps1" -Action build; if ($LASTEXITCODE -eq 0) { pwsh -NoProfile -File "C:\a\build.ps1" -Action install-debug }')
+    Assert-Equals -TestName 'Test-Shell_WrappedPwshCommand' -Expected 'cmd' -Actual (Resolve-AgyCommandShell -Command 'pwsh -NoProfile -Command "$e = 0; Write-Host ''hi''; if ($LASTEXITCODE -ne 0) { $e = 1 }; exit $e"')
+    Assert-Equals -TestName 'Test-Shell_SimplePwshFile' -Expected 'cmd' -Actual (Resolve-AgyCommandShell -Command 'pwsh -NoProfile -File scripts\build-on-d.ps1 -Action build')
+    Assert-Equals -TestName 'Test-Shell_QuotedSemicolon' -Expected 'cmd' -Actual (Resolve-AgyCommandShell -Command 'gh release create 1.0.0 --notes "a; b"')
+    Assert-Equals -TestName 'Test-Shell_CallOperator' -Expected 'pwsh' -Actual (Resolve-AgyCommandShell -Command '& ''C:\tool.exe'' --arg 1')
+}
+
+function Test-InvokeAgyTaskCommand {
+    Invoke-AgyTaskCommand -Command 'pwsh -NoProfile -Command "exit 7"; if ($LASTEXITCODE -eq 0) { pwsh -NoProfile -Command "exit 0" }' -SuppressOutput
+    Assert-Equals -TestName 'Test-InvokeCmd_PwshChainFail' -Expected 7 -Actual $LASTEXITCODE
+
+    Invoke-AgyTaskCommand -Command 'pwsh -NoProfile -Command "exit 0"; if ($LASTEXITCODE -eq 0) { pwsh -NoProfile -Command "exit 0" }' -SuppressOutput
+    Assert-Equals -TestName 'Test-InvokeCmd_PwshChainPass' -Expected 0 -Actual $LASTEXITCODE
+
+    Invoke-AgyTaskCommand -Command 'pwsh -NoProfile -Command "$e = 5; exit $e"' -SuppressOutput
+    Assert-Equals -TestName 'Test-InvokeCmd_WrappedPwshVar' -Expected 5 -Actual $LASTEXITCODE
+}
+
 Test-JsonTaskQueue
 Test-ResolveAgyTaskSelection
+Test-ResolveAgyCommandShell
+Test-InvokeAgyTaskCommand
 
 Write-Output "Tests finished: Passed=$($script:Passed), Failed=$($script:Failed)"
 if ($script:Failed -gt 0) {

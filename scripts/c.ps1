@@ -198,7 +198,7 @@ foreach ($item in $selectedList) {
 
     $exitCode = 0
     try {
-        & cmd.exe /d /c $item.Command
+        Invoke-AgyTaskCommand -Command $item.Command
         $exitCode = $LASTEXITCODE
     } finally {
         if ($pushed) { Pop-Location }

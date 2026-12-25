@@ -343,4 +343,43 @@ function Resolve-AgyTaskSelection {
     return @($result.ToArray())
 }
 
-Export-ModuleMember -Function Resolve-AgyTasksQueueDir, Clear-AgyExpiredDoneTasks, Clear-AgyExpiredOpenTasks, Get-AgyOpenTasks, Add-AgyTask, Complete-AgyTask, Clear-AgyProjectBuildTasks, Clear-AgyOpenTasks, Resolve-AgyTaskSelection
+function Resolve-AgyCommandShell {
+    param(
+        [Parameter(Mandatory)][AllowEmptyString()][string]$Command
+    )
+    if ([string]::IsNullOrWhiteSpace($Command)) {
+        return 'cmd'
+    }
+    $unquoted = [regex]::Replace($Command, '''(?:''''|[^''])*''|"(?:\\"|""|[^"])*"', ' ')
+    if ($unquoted -match ';' -or
+        $unquoted -match '\$[A-Za-z_]' -or
+        $unquoted -match '^\s*&\s' -or
+        $unquoted -match '\b(if|foreach|for|while|try)\s*\(') {
+        return 'pwsh'
+    }
+    return 'cmd'
+}
+
+function Invoke-AgyTaskCommand {
+    param(
+        [Parameter(Mandatory)][string]$Command,
+        [switch]$SuppressOutput
+    )
+    $shell = Resolve-AgyCommandShell -Command $Command
+    if ($shell -eq 'pwsh') {
+        $wrapped = "$Command`nif (`$null -ne `$LASTEXITCODE -and `$LASTEXITCODE -ne 0) { exit `$LASTEXITCODE }"
+        if ($SuppressOutput) {
+            & pwsh -NoProfile -Command $wrapped *> $null
+        } else {
+            & pwsh -NoProfile -Command $wrapped
+        }
+    } else {
+        if ($SuppressOutput) {
+            & cmd.exe /d /c $Command *> $null
+        } else {
+            & cmd.exe /d /c $Command
+        }
+    }
+}
+
+Export-ModuleMember -Function Resolve-AgyTasksQueueDir, Clear-AgyExpiredDoneTasks, Clear-AgyExpiredOpenTasks, Get-AgyOpenTasks, Add-AgyTask, Complete-AgyTask, Clear-AgyProjectBuildTasks, Clear-AgyOpenTasks, Resolve-AgyTaskSelection, Resolve-AgyCommandShell, Invoke-AgyTaskCommand
