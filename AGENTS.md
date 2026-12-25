@@ -11,7 +11,8 @@ Project code: `ACT`
 - `scripts/BackAtPcCore.psm1`: Win32 `GetLastInputInfo` idle sensor, `back-at-pc-state.json` persistence, and pure `Test-ShouldShowBackAtPc` decision logic (handles `Tick`, `Unlock`, and `Manual` events with 5-min idle arming and 30-min cooldown).
 - `scripts/Start-BackAtPcUi.ps1` + `scripts/BackAtPcUi.html`: Single-instance local `HttpListener` dashboard on `127.0.0.1:47821` for `back-at-pc` tasks (copy, single launch, parallel `Launch all` via `agy --print`, and `Done`), auto-exits after 30 min idle.
 - `scripts/Invoke-BackAtPcCheck.ps1` + `scripts/Install-BackAtPcTask.ps1`: Watcher script and Windows Scheduled Task installer (`\AgyBackAtPc` 1-min tick + `\AgyBackAtPc-Unlock` session unlock trigger via `%LOCALAPPDATA%\agy-tasks\Run-BackAtPc-Hidden.vbs`).
-- `tests/Run-Tests.ps1`: Unit tests for `JsonTaskQueue.psm1`, `Resolve-AgyTaskSelection`, and `BackAtPcCore.psm1` (`tests/BackAtPc.Tests.ps1`).
+- `scripts/BuildQueueCore.psm1` + `scripts/Invoke-BuildQueue.ps1` + `scripts/Install-BuildQueueTask.ps1`: Sequential `build` trigger queue drainer (`\AgyBuildQueue` 1-min tick + immediate trigger on `agent-task add` and `build-common.ps1` completion via `%LOCALAPPDATA%\agy-tasks\Run-BuildQueue-Hidden.vbs`). Checks `Test-HeavyBuildProcessRunning` (ignores idle Gradle/Kotlin daemons) and runs oldest queued `build` command under `Global\AgyBuildQueue_RunMutex`.
+- `tests/Run-Tests.ps1`: Unit tests for `JsonTaskQueue.psm1`, `Resolve-AgyTaskSelection`, `BackAtPcCore.psm1` (`tests/BackAtPc.Tests.ps1`), and `BuildQueueCore.psm1` (`tests/BuildQueue.Tests.ps1`).
 
 ## Constraints & Quirks
 

@@ -7,6 +7,7 @@ $testFileName = Split-Path -Leaf $testFile
 
 Import-Module (Join-Path $repoRoot 'scripts\JsonTaskQueue.psm1') -Force
 . (Join-Path $PSScriptRoot 'BackAtPc.Tests.ps1')
+. (Join-Path $PSScriptRoot 'BuildQueue.Tests.ps1')
 
 $script:Passed = 0
 $script:Failed = 0
@@ -197,6 +198,7 @@ Test-ResolveAgyTaskSelection
 Test-ResolveAgyCommandShell
 Test-InvokeAgyTaskCommand
 Test-BackAtPcDecision
+Test-BuildQueue
 
 Write-Output "Tests finished: Passed=$($script:Passed), Failed=$($script:Failed)"
 if ($script:Failed -gt 0) {

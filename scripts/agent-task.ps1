@@ -37,6 +37,10 @@ switch ($Action.ToLowerInvariant()) {
         $t = Add-AgyTask -QueueDir $QueueDir -Title $Title -Triggers $trigs -Command $Command -Cwd $Cwd -Prompt $Prompt -DedupeKey $DedupeKey -ConversationId $ConversationId -ExpiresHours $ExpiresHours
         $keyText = if ($t.DedupeKey) { " key=$($t.DedupeKey)" } else { '' }
         Write-Host "[agent-task] Added $($t.Id) [$($t.Triggers -join ', ')]$keyText :: $($t.Title)"
+        if ($t.Triggers -contains 'build') {
+            Import-Module (Join-Path $PSScriptRoot 'BuildQueueCore.psm1') -Force
+            $null = Start-AgyBuildQueueDrain
+        }
     }
     'list' {
         $items = @(Get-AgyOpenTasks -QueueDir $QueueDir -Trigger $Trigger -SortOrder 'Newest')
