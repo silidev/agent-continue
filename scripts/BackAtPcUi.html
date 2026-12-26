@@ -75,13 +75,17 @@ async function api(path, body) {
 async function loadTasks() {
   const tasks = await api('/api/tasks');
   countEl.textContent = tasks.length;
-  btnLaunchAll.disabled = tasks.length === 0;
+  const hasAnyPrompt = tasks.some(t => t.Prompt && t.Prompt.trim());
+  btnLaunchAll.disabled = !hasAnyPrompt;
   if (!tasks.length) {
     listEl.innerHTML = '<div class="empty">All caught up — no open <code>back-at-pc</code> tasks.</div>';
     return;
   }
+  const byId = new Map(tasks.map(t => [t.Id, t]));
   listEl.innerHTML = tasks.map(t => {
-    const copyText = t.Command || t.LaunchText;
+    const hasPrompt = Boolean(t.Prompt && t.Prompt.trim());
+    const launchBtn = hasPrompt ? '<button class="btn-launch primary" title="Start this task in a new Antigravity conversation">Start in AGY</button>' : '';
+    const launchBlock = hasPrompt ? `<div class="lbl">Message sent to AGY on "Start in AGY"</div><pre class="launch">${esc(t.LaunchText)}</pre>` : '';
     const cmdBlock = t.Command ? `<div class="lbl">Command (Copy copies this; not run by AGY automatically)</div><pre class="cmd">${esc(t.Command)}</pre>` : '';
     const key = t.DedupeKey ? ` · key: ${esc(t.DedupeKey)}` : '';
     return `<div class="card" data-id="${esc(t.Id)}">
@@ -92,29 +96,32 @@ async function loadTasks() {
         </div>
         <div class="actions">
           <button class="btn-copy" title="Copy the command (or the AGY message if there is no command)">Copy</button>
-          <button class="btn-launch primary" title="Start this task in a new Antigravity conversation">Start in AGY</button>
+          ${launchBtn}
           <button class="btn-done ok" title="Mark task as done">Done</button>
         </div>
       </div>
-      <div class="lbl">Message sent to AGY on "Start in AGY"</div>
-      <pre class="launch">${esc(t.LaunchText)}</pre>
+      ${launchBlock}
       ${cmdBlock}
     </div>`;
   }).join('');
   for (const card of listEl.querySelectorAll('.card')) {
     const id = card.dataset.id;
-    const payload = (card.querySelector('pre.cmd') || card.querySelector('pre.launch')).textContent;
+    const t = byId.get(id);
+    const payload = (t && (t.Command || t.Prompt || t.Title)) || '';
     const copyBtn = card.querySelector('.btn-copy');
     copyBtn.onclick = async () => {
       await navigator.clipboard.writeText(payload);
       copyBtn.textContent = 'Copied \u2713';
       setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1500);
     };
-    card.querySelector('.btn-launch').onclick = async () => {
-      await api('/api/launch', { id });
-      notify('Started in Antigravity');
-      await loadTasks();
-    };
+    const launchBtn = card.querySelector('.btn-launch');
+    if (launchBtn) {
+      launchBtn.onclick = async () => {
+        await api('/api/launch', { id });
+        notify('Started in Antigravity');
+        await loadTasks();
+      };
+    }
     card.querySelector('.btn-done').onclick = async () => {
       await api('/api/done', { id });
       notify('Marked done');

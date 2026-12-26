@@ -105,10 +105,16 @@ try {
                     Write-HttpResponse -Response $res -StatusCode 404 -ContentType 'application/json' -Body '{"error":"Task not found"}'
                     continue
                 }
+                if ([string]::IsNullOrWhiteSpace($task.Prompt)) {
+                    Write-HttpResponse -Response $res -StatusCode 400 -ContentType 'application/json' -Body '{"error":"Task has no AGY prompt"}'
+                    continue
+                }
                 Start-AgyConversationTask -Task $task -AgyCmd $AgyCommand -QDir $QueueDir
                 Write-HttpResponse -Response $res -StatusCode 200 -ContentType 'application/json' -Body '{"ok":true}'
             } elseif ($req.HttpMethod -eq 'POST' -and $path -eq '/api/launch-all') {
-                $tasks = @(Get-AgyOpenTasks -QueueDir $QueueDir -Trigger 'back-at-pc' -SortOrder 'Oldest')
+                $tasks = @(Get-AgyOpenTasks -QueueDir $QueueDir -Trigger 'back-at-pc' -SortOrder 'Oldest' | Where-Object {
+                    -not [string]::IsNullOrWhiteSpace($_.Prompt)
+                })
                 foreach ($t in $tasks) {
                     Start-AgyConversationTask -Task $t -AgyCmd $AgyCommand -QDir $QueueDir
                 }
