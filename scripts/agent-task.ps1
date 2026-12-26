@@ -36,6 +36,9 @@ switch ($Action.ToLowerInvariant()) {
         $trigs = if ($Triggers.Count -gt 0) { $Triggers } elseif ($Trigger) { @($Trigger) } else { @() }
         $t = Add-AgyTask -QueueDir $QueueDir -Title $Title -Triggers $trigs -Command $Command -Cwd $Cwd -Prompt $Prompt -DedupeKey $DedupeKey -ConversationId $ConversationId -ExpiresHours $ExpiresHours
         $keyText = if ($t.DedupeKey) { " key=$($t.DedupeKey)" } else { '' }
+        if ($t.Triggers -contains 'back-at-pc' -and -not $Prompt) {
+            Write-Warning 'back-at-pc task without -Prompt: a fresh AGY session gets only a generic fallback text. Re-add with a self-contained -Prompt (same -DedupeKey replaces).'
+        }
         Write-Host "[agent-task] Added $($t.Id) [$($t.Triggers -join ', ')]$keyText :: $($t.Title)"
         if ($t.Triggers -contains 'build') {
             Import-Module (Join-Path $PSScriptRoot 'BuildQueueCore.psm1') -Force

@@ -51,7 +51,7 @@ pwsh -NoProfile -File scripts\agent-task.ps1 clear -Trigger c
 
 ## In Testing
 
-- **`back-at-pc` dashboard & auto-popup:** Queue prompts/tasks with `-Triggers back-at-pc` and run `scripts\Install-BackAtPcTask.ps1`. When you unlock your PC or return after being idle (>= 5 min), a local browser dashboard (`http://127.0.0.1:47821/`) opens automatically whenever `back-at-pc` tasks are pending—with **Copy**, **Start in AGY**, **Launch all in parallel**, and **Done** buttons.
+- **`back-at-pc` dashboard & auto-popup:** Queue prompts/tasks with `-Triggers back-at-pc` and run `scripts\Install-BackAtPcTask.ps1`. When you unlock your PC or return after being idle (>= 5 min), a local browser dashboard (`http://127.0.0.1:47821/`) opens automatically whenever `back-at-pc` tasks are pending—with the exact message that **Start in AGY** sends (the task `-Prompt`; add one so a fresh session has full context), the optional command, and **Copy**, **Start in AGY**, **Launch all in parallel**, and **Done** buttons.
 
 ## License
 

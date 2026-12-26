@@ -49,13 +49,7 @@ function Read-JsonBody {
 
 function Start-AgyConversationTask {
     param($Task, [string]$AgyCmd, [string]$QDir)
-    $text = if (-not [string]::IsNullOrWhiteSpace($Task.Prompt)) {
-        $Task.Prompt
-    } elseif (-not [string]::IsNullOrWhiteSpace($Task.Command)) {
-        "Run command in $($Task.Cwd): $($Task.Command)"
-    } else {
-        $Task.Title
-    }
+    $text = Get-AgyLaunchText -Task $Task
     Start-Process -FilePath $AgyCmd -ArgumentList @('--print', $text) -WindowStyle Hidden | Out-Null
     Complete-AgyTask -QueueDir $QDir -IdOrKey $Task.Id -CompletedBy 'back-at-pc-launch' | Out-Null
 }
@@ -93,7 +87,9 @@ try {
             } elseif ($req.HttpMethod -eq 'GET' -and $path -eq '/api/ping') {
                 Write-HttpResponse -Response $res -StatusCode 200 -ContentType 'application/json' -Body '{"ok":true}'
             } elseif ($req.HttpMethod -eq 'GET' -and $path -eq '/api/tasks') {
-                $tasks = @(Get-AgyOpenTasks -QueueDir $QueueDir -Trigger 'back-at-pc' -SortOrder 'Oldest')
+                $tasks = @(Get-AgyOpenTasks -QueueDir $QueueDir -Trigger 'back-at-pc' -SortOrder 'Oldest' | ForEach-Object {
+                    $_ | Add-Member -NotePropertyName LaunchText -NotePropertyValue (Get-AgyLaunchText -Task $_) -Force -PassThru
+                })
                 $json = ConvertTo-Json -InputObject @($tasks) -Depth 4
                 Write-HttpResponse -Response $res -StatusCode 200 -ContentType 'application/json' -Body $json
             } elseif ($req.HttpMethod -eq 'POST' -and $path -eq '/api/done') {

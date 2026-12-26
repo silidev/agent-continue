@@ -193,6 +193,17 @@ function Test-InvokeAgyTaskCommand {
     Assert-Equals -TestName 'Test-InvokeCmd_WrappedPwshVar' -Expected 5 -Actual $LASTEXITCODE
 }
 
+function Test-GetAgyLaunchText {
+    $withPrompt = [pscustomobject]@{ Title = 'T'; Prompt = 'Do X'; Command = 'c'; Cwd = 'd' }
+    Assert-Equals -TestName 'Test-LaunchText_PrefersPrompt' -Expected 'Do X' -Actual (Get-AgyLaunchText -Task $withPrompt)
+    $cmdOnly = [pscustomobject]@{ Title = 'T'; Prompt = ''; Command = 'run.ps1'; Cwd = 'D:\x' }
+    $text = Get-AgyLaunchText -Task $cmdOnly
+    Assert-Equals -TestName 'Test-LaunchText_FallbackCommand' -Expected $true -Actual ($text -like '*Command: run.ps1*' -and $text -like '*Working directory: D:\x*' -and $text -like '*interactive*')
+    $titleOnly = [pscustomobject]@{ Title = 'Only title'; Prompt = ''; Command = ''; Cwd = '' }
+    Assert-Equals -TestName 'Test-LaunchText_FallbackTitle' -Expected $true -Actual ((Get-AgyLaunchText -Task $titleOnly) -like '*Only title*')
+}
+
+Test-GetAgyLaunchText
 Test-JsonTaskQueue
 Test-ResolveAgyTaskSelection
 Test-ResolveAgyCommandShell

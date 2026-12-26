@@ -346,6 +346,24 @@ function Resolve-AgyTaskSelection {
     return @($result.ToArray())
 }
 
+function Get-AgyLaunchText {
+    <# Single source of truth for the message sent to a fresh agy session by "Start in AGY". #>
+    param([Parameter(Mandatory)]$Task)
+    $prompt = [string](Get-JsonProp $Task 'Prompt')
+    if (-not [string]::IsNullOrWhiteSpace($prompt)) { return $prompt }
+    $title = [string](Get-JsonProp $Task 'Title')
+    $command = [string](Get-JsonProp $Task 'Command')
+    $cwd = [string](Get-JsonProp $Task 'Cwd')
+    $lines = @("Queued task (no detailed prompt was saved; this is a fresh session without earlier context): $title")
+    if ($cwd) { $lines += "Working directory: $cwd" }
+    if ($command) {
+        $lines += "Command: $command"
+        $lines += 'Look up the background first (project AGENTS.md, related notes). If the command needs interactive user input (e.g. entering a secret), do NOT run it yourself: tell the user exactly what to do instead. Otherwise run it and report the result.'
+    } else {
+        $lines += 'Look up the background first (project AGENTS.md, related notes), then do the task.'
+    }
+    return ($lines -join "`n")
+}
 function Resolve-AgyCommandShell {
     param(
         [Parameter(Mandatory)][AllowEmptyString()][string]$Command
@@ -385,4 +403,4 @@ function Invoke-AgyTaskCommand {
     }
 }
 
-Export-ModuleMember -Function Resolve-AgyTasksQueueDir, Clear-AgyExpiredDoneTasks, Clear-AgyExpiredOpenTasks, Get-AgyOpenTasks, Add-AgyTask, Complete-AgyTask, Clear-AgyProjectBuildTasks, Clear-AgyOpenTasks, Resolve-AgyTaskSelection, Resolve-AgyCommandShell, Invoke-AgyTaskCommand
+Export-ModuleMember -Function Resolve-AgyTasksQueueDir, Clear-AgyExpiredDoneTasks, Clear-AgyExpiredOpenTasks, Get-AgyOpenTasks, Add-AgyTask, Complete-AgyTask, Clear-AgyProjectBuildTasks, Clear-AgyOpenTasks, Resolve-AgyTaskSelection, Resolve-AgyCommandShell, Invoke-AgyTaskCommand, Get-AgyLaunchText

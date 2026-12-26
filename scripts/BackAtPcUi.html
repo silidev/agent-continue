@@ -28,6 +28,7 @@
   .title { font-size: 16px; font-weight: 600; margin: 0; }
   .meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
   .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .lbl { color: var(--muted); font-size: 12px; margin: 10px 0 4px; }
   pre { margin: 0; padding: 12px; background: #0b0d12; border: 1px solid var(--border); border-radius: 8px; white-space: pre-wrap; word-break: break-word; font: 13px/1.45 ui-monospace, Consolas, monospace; color: #d6deeb; max-height: 360px; overflow-y: auto; }
   .empty { text-align: center; padding: 48px 16px; color: var(--muted); background: var(--card); border: 1px dashed var(--border); border-radius: 12px; }
   #toast { position: fixed; right: 20px; bottom: 20px; background: #23293a; border: 1px solid var(--accent); padding: 10px 14px; border-radius: 8px; display: none; box-shadow: 0 8px 24px #0008; }
@@ -80,7 +81,8 @@ async function loadTasks() {
     return;
   }
   listEl.innerHTML = tasks.map(t => {
-    const payload = t.Prompt || t.Command || t.Title;
+    const copyText = t.Command || t.LaunchText;
+    const cmdBlock = t.Command ? `<div class="lbl">Command (Copy copies this; not run by AGY automatically)</div><pre class="cmd">${esc(t.Command)}</pre>` : '';
     const key = t.DedupeKey ? ` · key: ${esc(t.DedupeKey)}` : '';
     return `<div class="card" data-id="${esc(t.Id)}">
       <div class="card-top">
@@ -89,17 +91,19 @@ async function loadTasks() {
           <div class="meta">${Math.round(t.AgeMinutes || 0)}m ago${key}</div>
         </div>
         <div class="actions">
-          <button class="btn-copy" title="Copy prompt or command to clipboard">Copy</button>
+          <button class="btn-copy" title="Copy the command (or the AGY message if there is no command)">Copy</button>
           <button class="btn-launch primary" title="Start this task in a new Antigravity conversation">Start in AGY</button>
           <button class="btn-done ok" title="Mark task as done">Done</button>
         </div>
       </div>
-      <pre>${esc(payload)}</pre>
+      <div class="lbl">Message sent to AGY on "Start in AGY"</div>
+      <pre class="launch">${esc(t.LaunchText)}</pre>
+      ${cmdBlock}
     </div>`;
   }).join('');
   for (const card of listEl.querySelectorAll('.card')) {
     const id = card.dataset.id;
-    const payload = card.querySelector('pre').textContent;
+    const payload = (card.querySelector('pre.cmd') || card.querySelector('pre.launch')).textContent;
     const copyBtn = card.querySelector('.btn-copy');
     copyBtn.onclick = async () => {
       await navigator.clipboard.writeText(payload);
