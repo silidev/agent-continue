@@ -35,36 +35,15 @@ function Test-BuildQueue {
     Assert-Equals -TestName 'Test-BuildQueue_SelectNextSkipsEmpty' -Expected '2' -Actual $next.Id
     Assert-Equals -TestName 'Test-BuildQueue_SelectNextEmpty' -Expected $null -Actual (Select-NextBuildQueueTask -Tasks @())
 
-    Test-AdbTodoMerge
+    Test-PublishApkDropBuild
 }
 
-function Test-AdbTodoMerge {
+function Test-PublishApkDropBuild {
     $buildCommon = 'L:\Dropbox\Prog\antigravity\A-Projects\scripts\build-common.ps1'
     if (-not (Test-Path -LiteralPath $buildCommon)) { return }
     . $buildCommon
 
-    $qDir = Join-Path $env:TEMP "agy-adb-todo-test-$([guid]::NewGuid().ToString('N'))"
-    try {
-        $dikApk = 'D:\helge\Prog\DictateKeyboard\DictateKeyboard\app\build\outputs\apk\debug\app-debug.apk'
-        $myrApk = 'D:\helge\Prog\MyReminders\app\build\outputs\apk\debug\app-debug.apk'
-
-        Add-AdbTodoInstall -ProjectCode 'DIK' -ApkPath $dikApk -UseUserZero -QueueDir $qDir
-        $c1 = @(Get-AgyOpenTasks -QueueDir $qDir -Trigger 'c' | Where-Object { $_.DedupeKey -eq 'adb-todo' })
-        $b1 = @(Get-AgyOpenTasks -QueueDir $qDir -Trigger 'back-at-pc' | Where-Object { $_.DedupeKey -eq 'adb-todo-link' })
-        Assert-Equals -TestName 'Test-AdbTodo_SingleTitle' -Expected 'ADB To Do: DIK installieren' -Actual $c1[0].Title
-        Assert-Equals -TestName 'Test-AdbTodo_BackAtPcLink' -Expected 'ADB To Do: DIK installieren (via c)' -Actual $b1[0].Title
-
-        Add-AdbTodoInstall -ProjectCode 'MYR' -ApkPath $myrApk -UseUserZero -QueueDir $qDir
-        $c2 = @(Get-AgyOpenTasks -QueueDir $qDir -Trigger 'c' | Where-Object { $_.DedupeKey -eq 'adb-todo' })
-        Assert-Equals -TestName 'Test-AdbTodo_MergedTitle' -Expected 'ADB To Do: DIK & MYR installieren' -Actual $c2[0].Title
-        Assert-Equals -TestName 'Test-AdbTodo_ContainsDik' -Expected $true -Actual ($c2[0].Command.Contains($dikApk))
-        Assert-Equals -TestName 'Test-AdbTodo_ContainsMyr' -Expected $true -Actual ($c2[0].Command.Contains($myrApk))
-
-        Add-AdbTodoInstall -ProjectCode 'DIK' -ApkPath $dikApk -UseUserZero -QueueDir $qDir
-        $c3 = @(Get-AgyOpenTasks -QueueDir $qDir -Trigger 'c' | Where-Object { $_.DedupeKey -eq 'adb-todo' })
-        Assert-Equals -TestName 'Test-AdbTodo_IdempotentTitle' -Expected 'ADB To Do: DIK & MYR installieren' -Actual $c3[0].Title
-        Assert-Equals -TestName 'Test-AdbTodo_IdempotentSegs' -Expected 2 -Actual (@($c3[0].Command -split ';')).Count
-    } finally {
-        Remove-Item -LiteralPath $qDir -Recurse -Force -ErrorAction SilentlyContinue
-    }
+    $missingApk = Join-Path $env:TEMP "missing-$([guid]::NewGuid().ToString('N')).apk"
+    $result = Publish-ApkDropBuild -ProjectCode 'DIK' -AppLabel 'DictateKeyboard' -ApkPath $missingApk -NoPush -WarningAction SilentlyContinue
+    Assert-Equals -TestName 'Test-PublishApkDrop_MissingApkReturnsFalse' -Expected $false -Actual $result
 }
