@@ -31,9 +31,23 @@ function Get-UserIdleSeconds {
     return [BackAtPcNative]::GetIdleSeconds()
 }
 
+function Get-BackAtPcProp {
+    param($Obj, [string]$Name, $Default = '')
+    if ($null -ne $Obj -and ($Obj.PSObject.Properties.Name -contains $Name) -and $null -ne $Obj.$Name) {
+        return $Obj.$Name
+    }
+    return $Default
+}
+
 function Get-BackAtPcStatePath {
     param([string]$QueueDir = '')
-    $root = Resolve-AgyTasksQueueDir $QueueDir
+    $root = if (Get-Command Resolve-AgyTasksQueueDir -ErrorAction SilentlyContinue) {
+        Resolve-AgyTasksQueueDir $QueueDir
+    } elseif ([string]::IsNullOrWhiteSpace($QueueDir)) {
+        Join-Path $env:LOCALAPPDATA 'agy-tasks'
+    } else {
+        [Environment]::ExpandEnvironmentVariables($QueueDir)
+    }
     return (Join-Path $root 'back-at-pc-state.json')
 }
 
@@ -48,10 +62,18 @@ function Get-BackAtPcState {
     if (-not (Test-Path -LiteralPath $path)) { return $default }
     try {
         $raw = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
+        $rawLast = Get-BackAtPcProp $raw 'lastShownAt' ''
+        $lastShownStr = if ($rawLast -is [datetime]) {
+            $rawLast.ToUniversalTime().ToString('o')
+        } elseif ($rawLast -is [DateTimeOffset]) {
+            $rawLast.UtcDateTime.ToString('o')
+        } else {
+            [string]$rawLast
+        }
         return [pscustomobject]@{
-            wasIdle           = [bool](Get-JsonProp $raw 'wasIdle' $false)
-            lastShownAt       = [string](Get-JsonProp $raw 'lastShownAt' '')
-            lastTaskSignature = [string](Get-JsonProp $raw 'lastTaskSignature' '')
+            wasIdle           = [bool](Get-BackAtPcProp $raw 'wasIdle' $false)
+            lastShownAt       = $lastShownStr
+            lastTaskSignature = [string](Get-BackAtPcProp $raw 'lastTaskSignature' '')
         }
     } catch {
         return $default
@@ -73,7 +95,7 @@ function Save-BackAtPcState {
         lastShownAt       = [string]$State.lastShownAt
         lastTaskSignature = [string]$State.lastTaskSignature
     }
-    Write-Utf8NoBom -Path $path -Text ($obj | ConvertTo-Json -Depth 3)
+    [System.IO.File]::WriteAllText($path, ($obj | ConvertTo-Json -Depth 3), (New-Object System.Text.UTF8Encoding $false))
 }
 
 function Get-TaskSignature {

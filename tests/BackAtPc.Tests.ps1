@@ -50,4 +50,21 @@ function Test-BackAtPcDecision {
     # 8. Manual always shows even within cooldown
     $r9 = Test-ShouldShowBackAtPc -OpenTasks @($t1) -State $r7.NextState -IdleSeconds 0 -Event 'Manual' -NowUtc $now.AddSeconds(10)
     Assert-Equals -TestName 'Test-BackAtPc_Manual_Shows' -Expected $true -Actual $r9.ShouldShow
+
+    # 9. State persistence round-trip works standalone (regression for unexported JsonTaskQueue helpers)
+    $tmpDir = Join-Path ([System.IO.Path]::GetTempPath()) ("backatpc-test-" + [guid]::NewGuid().ToString('N'))
+    try {
+        $toSave = [pscustomobject]@{
+            wasIdle           = $true
+            lastShownAt       = '2026-12-26T02:00:00.0000000Z'
+            lastTaskSignature = 'task-1,task-2'
+        }
+        Save-BackAtPcState -State $toSave -QueueDir $tmpDir
+        $loaded = Get-BackAtPcState -QueueDir $tmpDir
+        Assert-Equals -TestName 'Test-BackAtPc_Persist_WasIdle' -Expected $true -Actual $loaded.wasIdle
+        Assert-Equals -TestName 'Test-BackAtPc_Persist_LastShownAt' -Expected '2026-12-26T02:00:00.0000000Z' -Actual $loaded.lastShownAt
+        Assert-Equals -TestName 'Test-BackAtPc_Persist_Signature' -Expected 'task-1,task-2' -Actual $loaded.lastTaskSignature
+    } finally {
+        if (Test-Path -LiteralPath $tmpDir) { Remove-Item -LiteralPath $tmpDir -Recurse -Force }
+    }
 }
